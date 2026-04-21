@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from scenedetect import VideoManager, SceneManager
 from scenedetect.detectors import ContentDetector
 
-from .datatypes import Shot, VideoInfo
+from .datatypes import Shot, VideoInfo, DialogueLine
 from .utils import Config
 
 
@@ -45,6 +45,44 @@ def detect_scenes(video_info: VideoInfo, config: Config) -> List[Shot]:
         ))
 
     return shots
+
+
+def merge_shots_by_dialogue(shots: List[Shot], dialogue: List[DialogueLine], max_gap: float = 2.0) -> List[Shot]:
+    """
+    Merge shots based on dialogue paragraphs.
+    Merge consecutive shots that fall within the same dialogue segment.
+    """
+    if not dialogue:
+        return shots
+
+    # Sort dialogue by start time
+    sorted_dialogue = sorted(dialogue, key=lambda d: d.start_time)
+
+    result = []
+    current_id = 1
+
+    for seg in sorted_dialogue:
+        # Find all shots that overlap with this dialogue segment
+        overlapping = []
+        for shot in shots:
+            if shot.start_time < seg.end_time and shot.end_time > seg.start_time:
+                overlapping.append(shot)
+        if overlapping:
+            start = overlapping[0].start_time
+            end = overlapping[-1].end_time
+            result.append(Shot(
+                shot_id=current_id,
+                start_time=start,
+                end_time=end
+            ))
+            current_id += 1
+
+    # Handle any shots after the last dialogue
+    if result and result[-1].end_time < shots[-1].end_time:
+        result[-1].end_time = shots[-1].end_time
+
+    # If result is empty, return original
+    return result if result else shots
 
 
 def apply_corrections(shots: List[Shot], corrections: List[Correction]) -> List[Shot]:

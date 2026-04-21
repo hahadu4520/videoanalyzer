@@ -25,10 +25,10 @@ def extract_audio(video_info: VideoInfo, output_path: str, config: Config) -> No
         raise RuntimeError(f"Failed to extract audio: {result.stderr.decode()}")
 
 
-def transcribe_audio(audio_path: str, config: Config) -> List[DialogueLine]:
+def transcribe_audio(audio_path: str, config: Config, language: str = "zh") -> List[DialogueLine]:
     """Transcribe audio using Whisper."""
     model = whisper.load_model(config.whisper_model)
-    result = model.transcribe(audio_path, language="zh")
+    result = model.transcribe(audio_path, language=language)
 
     dialogue = []
     for segment in result["segments"]:

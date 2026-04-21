@@ -24,6 +24,8 @@ def parse_args():
     start_cmd = subparsers.add_parser("start", help="Start a new shot breakdown analysis")
     start_cmd.add_argument("video_path", help="Path to input video file")
     start_cmd.add_argument("--title", help="Custom title for the analysis")
+    start_cmd.add_argument("--language", default="zh", help="Language for transcription, e.g. 'en' for English")
+    start_cmd.add_argument("--by-dialogue", action="store_true", help="Merge shots by dialogue paragraphs (fewer, larger chunks)")
 
     # correct command
     correct_cmd = subparsers.add_parser("correct", help="Apply manual corrections and regenerate preview")
@@ -93,17 +95,24 @@ def main():
         shots = detect_scenes(video_info, config)
         print(f"Found {len(shots)} scenes")
 
-        print(f"Extracting key frames...")
-        frames_dir = os.path.join(project_dir, "frames")
-        extract_frames(video_info, shots, frames_dir, config)
-
         print(f"Extracting audio...")
         audio_path = os.path.join(project_dir, "audio.wav")
         extract_audio(video_info, audio_path, config)
 
         print(f"Transcribing dialogue... (this may take a while)")
-        dialogue = transcribe_audio(audio_path, config)
+        dialogue = transcribe_audio(audio_path, config, language=args.language)
         print(f"Transcribed {len(dialogue)} dialogue segments")
+
+        # Merge shots by dialogue if requested
+        if args.by_dialogue:
+            from src.scene_detector import merge_shots_by_dialogue
+            original_count = len(shots)
+            shots = merge_shots_by_dialogue(shots, dialogue)
+            print(f"Merged to {len(shots)} shots by dialogue segments")
+
+        print(f"Extracting key frames...")
+        frames_dir = os.path.join(project_dir, "frames")
+        extract_frames(video_info, shots, frames_dir, config)
 
         align_dialogue_to_shots(dialogue, shots)
 
