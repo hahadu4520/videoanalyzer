@@ -47,10 +47,13 @@ def detect_scenes(video_info: VideoInfo, config: Config) -> List[Shot]:
     return shots
 
 
-def merge_shots_by_dialogue(shots: List[Shot], dialogue: List[DialogueLine], max_gap: float = 2.0) -> List[Shot]:
+def merge_shots_by_dialogue(shots: List[Shot], dialogue: List[DialogueLine],
+                           min_segment_duration: float = 5.0,
+                           max_gap: float = 2.0) -> List[Shot]:
     """
     Merge shots based on dialogue paragraphs.
-    Merge consecutive shots that fall within the same dialogue segment.
+    Group consecutive dialogue segments into longer scenes based on duration.
+    Default: aim for at least 5 seconds per scene.
     """
     if not dialogue:
         return shots
@@ -58,22 +61,49 @@ def merge_shots_by_dialogue(shots: List[Shot], dialogue: List[DialogueLine], max
     # Sort dialogue by start time
     sorted_dialogue = sorted(dialogue, key=lambda d: d.start_time)
 
+    # Group dialogue segments into longer scenes based on minimum duration
+    scenes = []
+    current_start = None
+    current_end = None
+
+    for seg in sorted_dialogue:
+        if current_start is None:
+            # Start new scene
+            current_start = seg.start_time
+            current_end = seg.end_time
+        else:
+            # Check if adding this segment keeps us under min duration
+            current_duration = seg.end_time - current_start
+            if current_duration < min_segment_duration:
+                # Keep adding
+                current_end = seg.end_time
+            else:
+                # Finish current scene, start new one
+                scenes.append((current_start, current_end))
+                current_start = seg.start_time
+                current_end = seg.end_time
+
+    # Add the last scene
+    if current_start is not None:
+        scenes.append((current_start, current_end))
+
+    # Now map to shots - each scene includes all shots that overlap with it
     result = []
     current_id = 1
 
-    for seg in sorted_dialogue:
-        # Find all shots that overlap with this dialogue segment
+    for (start, end) in scenes:
+        # Find all shots that overlap with this scene
         overlapping = []
         for shot in shots:
-            if shot.start_time < seg.end_time and shot.end_time > seg.start_time:
+            if shot.start_time < end and shot.end_time > start:
                 overlapping.append(shot)
         if overlapping:
-            start = overlapping[0].start_time
-            end = overlapping[-1].end_time
+            scene_start = overlapping[0].start_time
+            scene_end = overlapping[-1].end_time
             result.append(Shot(
                 shot_id=current_id,
-                start_time=start,
-                end_time=end
+                start_time=scene_start,
+                end_time=scene_end
             ))
             current_id += 1
 

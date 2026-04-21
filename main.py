@@ -107,8 +107,9 @@ def main():
         if args.by_dialogue:
             from src.scene_detector import merge_shots_by_dialogue
             original_count = len(shots)
-            shots = merge_shots_by_dialogue(shots, dialogue)
-            print(f"Merged to {len(shots)} shots by dialogue segments")
+            # Merge consecutive dialogue segments into scenes of at least 5 seconds
+            shots = merge_shots_by_dialogue(shots, dialogue, min_segment_duration=5.0)
+            print(f"Merged from {original_count} to {len(shots)} shots by dialogue")
 
         print(f"Extracting key frames...")
         frames_dir = os.path.join(project_dir, "frames")
