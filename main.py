@@ -200,17 +200,27 @@ def main():
         analyzer = ClaudeAnalyzer(config)
         analyzer.analyze_all(project_data.shots, project_dir, args.force)
 
+        # Slice video into individual shot clips
+        print(f"\nSlicing video into individual shot clips...")
+        slices_dir = os.path.join(project_dir, "slices")
+        slice_shots(video_info, project_data.shots, slices_dir, config)
+
         # Recalculate statistics with analysis
         stats = calculate_statistics(project_data.shots, video_info.duration)
         project_data.statistics = stats
         save_project_data(project_dir, project_data)
         export_shots_csv(project_dir, project_data.shots)
 
+        # Generate final HTML report
+        output_path = os.path.join(project_dir, "index.html")
+        generate_final_html(project_data, output_path)
+
         print(f"\nAnalysis complete! Statistics:")
         if stats:
             print(f"  Total shots: {stats.total_shots}")
             print(f"  Analyzed: {sum(1 for s in project_data.shots if s.analysis)}")
             print(f"  Avg shot duration: {stats.avg_shot_duration:.2f}s")
+        print(f"  Report: {output_path}")
 
     elif args.command == "generate":
         # Regenerate final HTML
