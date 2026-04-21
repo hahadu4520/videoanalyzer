@@ -51,13 +51,8 @@ def load_project(project_dir: str) -> ProjectData:
     """Load project data from JSON."""
     with open(os.path.join(project_dir, "data.json"), "r", encoding="utf-8") as f:
         data = json.load(f)
-    # Need to reconstruct dataclasses - we'll just keep the dict structure
-    # and it works since we don't modify it much
+    # Need to reconstruct dataclasses from JSON
     from src.datatypes import VideoInfo, Shot, DialogueLine, ShotAnalysis, Statistics
-
-    # Reconstruct recursively
-    dialogue = [DialogueLine(**d) for d in data["video"]]
-    # ... let's do it properly:
 
     video = VideoInfo(**data["video"])
     shots = []
