@@ -26,6 +26,8 @@ def parse_args():
     start_cmd.add_argument("--title", help="Custom title for the analysis")
     start_cmd.add_argument("--language", default="zh", help="Language for transcription, e.g. 'en' for English")
     start_cmd.add_argument("--by-dialogue", action="store_true", help="Merge shots by dialogue paragraphs (fewer, larger chunks)")
+    start_cmd.add_argument("--dialogue-only", action="store_true", help="Detect scenes purely by dialogue gaps (skip video content detection)")
+    start_cmd.add_argument("--gap-threshold", type=float, default=2.0, help="Split when gap between lines > this threshold (seconds)")
 
     # correct command
     correct_cmd = subparsers.add_parser("correct", help="Apply manual corrections and regenerate preview")
@@ -91,10 +93,6 @@ def main():
         project_dir = os.path.join(config.output_root, project_slug)
         ensure_dir(project_dir)
 
-        print(f"Detecting scenes...")
-        shots = detect_scenes(video_info, config)
-        print(f"Found {len(shots)} scenes")
-
         print(f"Extracting audio...")
         audio_path = os.path.join(project_dir, "audio.wav")
         extract_audio(video_info, audio_path, config)
@@ -103,13 +101,25 @@ def main():
         dialogue = transcribe_audio(audio_path, config, language=args.language)
         print(f"Transcribed {len(dialogue)} dialogue segments")
 
-        # Merge shots by dialogue if requested
-        if args.by_dialogue:
-            from src.scene_detector import merge_shots_by_dialogue
-            original_count = len(shots)
-            # Merge consecutive dialogue segments into scenes of at least 5 seconds
-            shots = merge_shots_by_dialogue(shots, dialogue, min_segment_duration=5.0)
-            print(f"Merged from {original_count} to {len(shots)} shots by dialogue")
+        # Detect shots
+        if args.dialogue_only:
+            # Pure dialogue gap detection - skip video content detection
+            from src.scene_detector import detect_shots_by_dialogue_gap
+            shots = detect_shots_by_dialogue_gap(dialogue, args.gap_threshold)
+            print(f"Detected {len(shots)} shots purely by dialogue gaps (threshold > {args.gap_threshold}s)")
+        else:
+            # Normal detection using video content
+            print(f"Detecting scenes...")
+            shots = detect_scenes(video_info, config)
+            print(f"Found {len(shots)} scenes")
+
+            # Merge shots by dialogue if requested
+            if args.by_dialogue:
+                from src.scene_detector import merge_shots_by_dialogue
+                original_count = len(shots)
+                # Merge consecutive dialogue segments into scenes of at least 5 seconds
+                shots = merge_shots_by_dialogue(shots, dialogue, min_segment_duration=5.0)
+                print(f"Merged from {original_count} to {len(shots)} shots by dialogue")
 
         print(f"Extracting key frames...")
         frames_dir = os.path.join(project_dir, "frames")

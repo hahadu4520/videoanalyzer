@@ -189,3 +189,47 @@ def apply_corrections(shots: List[Shot], corrections: List[Correction]) -> List[
         shot.shot_id = i + 1
 
     return new_shots
+
+
+def detect_shots_by_dialogue_gap(dialogue: List[DialogueLine], gap_threshold: float = 2.0) -> List[Shot]:
+    """
+    Detect scenes purely by dialogue gaps - NO content detection from video.
+    Split when the gap between two dialogue lines is larger than threshold.
+    This gives larger scenes grouped by natural conversation pauses.
+    """
+    if not dialogue:
+        return []
+
+    # Sort dialogue by start time
+    sorted_dialogue = sorted(dialogue, key=lambda d: d.start_time)
+
+    scenes = []
+    current_id = 1
+    current_start = sorted_dialogue[0].start_time
+    current_end = sorted_dialogue[0].end_time
+
+    for i in range(1, len(sorted_dialogue)):
+        prev = sorted_dialogue[i-1]
+        curr = sorted_dialogue[i]
+        gap = curr.start_time - prev.end_time
+
+        if gap > gap_threshold:
+            # Gap is large enough - split here
+            scenes.append(Shot(
+                shot_id=current_id,
+                start_time=current_start,
+                end_time=current_end
+            ))
+            current_id += 1
+            current_start = curr.start_time
+
+        current_end = curr.end_time
+
+    # Add the last scene
+    scenes.append(Shot(
+        shot_id=current_id,
+        start_time=current_start,
+        end_time=current_end
+    ))
+
+    return scenes
