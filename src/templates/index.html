@@ -229,18 +229,18 @@ const shots = [
         frame_path: {% if shot.frame_path %}"{{ shot.frame_path }}"{% else %}null{% endif %},
         dialogue: [
 {% for line in shot.dialogue %}
-            {text: "{{ line.text|escapejs }}"},
+            {text: "{{ line.text }}"};
 {% endfor %}
         ],
         analysis: {% if shot.analysis %}
             {
-                shot_size: "{{ shot.analysis.shot_size|escapejs }}",
-                camera_movement: "{{ shot.analysis.camera_movement|escapejs }}",
-                composition: "{{ shot.analysis.composition|escapejs }}",
-                content: "{{ shot.analysis.content|escapejs }}",
-                lighting: "{{ shot.analysis.lighting|escapejs }}",
-                transition: "{{ shot.analysis.transition|escapejs }}",
-                note: {% if shot.analysis.note %}"{{ shot.analysis.note|escapejs }}"{% else %}null{% endif %}
+                shot_size: "{{ shot.analysis.shot_size }}",
+                camera_movement: "{{ shot.analysis.camera_movement }}",
+                composition: "{{ shot.analysis.composition }}",
+                content: "{{ shot.analysis.content }}",
+                lighting: "{{ shot.analysis.lighting }}",
+                transition: "{{ shot.analysis.transition }}",
+                note: {% if shot.analysis.note %}"{{ shot.analysis.note }}"{% else %}null{% endif %}
             }
         {% else %}null{% endif %}
     },
