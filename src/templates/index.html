@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ title }} - 拉片分析报告</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+        .top-bar {
+            background: #2c3e50;
+            color: white;
+            padding: 0.75rem 1rem;
+        }
+        .top-bar h1 { font-size: 1.25rem; font-weight: 600; }
+        .top-bar .subtitle {
+            opacity: 0.8;
+            font-size: 0.9rem;
+            margin-top: 0.25rem;
+        }
+        .main-container {
+            flex: 1;
+            display: flex;
+            overflow: hidden;
+        }
+        .sidebar {
+            width: 320px;
+            overflow-y: auto;
+            background: #f5f5f5;
+            border-right: 1px solid #ddd;
+        }
+        .shot-item {
+            display: flex;
+            padding: 0.5rem;
+            border-bottom: 1px solid #ddd;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        .shot-item:hover { background: #e8e8e8; }
+        .shot-item.active { background: #3498db; color: white; }
+        .shot-item-thumb {
+            width: 80px;
+            height: 45px;
+            object-fit: cover;
+            border-radius: 4px;
+        }
+        .shot-item-info {
+            flex: 1;
+            margin-left: 0.5rem;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+        .shot-item-title {
+            font-weight: 600;
+            font-size: 0.9rem;
+        }
+        .shot-item-meta {
+            font-size: 0.75rem;
+            opacity: 0.7;
+            margin-top: 0.125rem;
+        }
+        .content {
+            flex: 1;
+            overflow-y: auto;
+            padding: 1.5rem;
+        }
+        .current-shot-image {
+            text-align: center;
+            margin-bottom: 1.5rem;
+        }
+        .current-shot-image img {
+            max-width: 100%;
+            max-height: 70vh;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .analysis-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 1rem;
+            margin-bottom: 1.5rem;
+        }
+        .analysis-card {
+            background: #f9f9f9;
+            padding: 1rem;
+            border-radius: 8px;
+            border: 1px solid #eee;
+        }
+        .analysis-card label {
+            display: block;
+            font-size: 0.8rem;
+            color: #666;
+            margin-bottom: 0.25rem;
+        }
+        .analysis-card .value {
+            font-size: 1.1rem;
+            font-weight: 600;
+        }
+        .content-card {
+            background: #f9f9f9;
+            padding: 1rem;
+            border-radius: 8px;
+            border: 1px solid #eee;
+            margin-bottom: 1rem;
+        }
+        .content-card h3 {
+            font-size: 1rem;
+            color: #333;
+            margin-bottom: 0.5rem;
+        }
+        .content-card p {
+            line-height: 1.6;
+        }
+        .dialogue {
+            background: #eef4f9;
+            padding: 1rem;
+            border-radius: 8px;
+            line-height: 1.6;
+            margin-bottom: 1.5rem;
+        }
+        .stats-section {
+            margin-top: 2rem;
+            padding-top: 2rem;
+            border-top: 2px solid #eee;
+        }
+        .stats-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 2rem;
+        }
+        .chart-container {
+            position: relative;
+            height: 300px;
+        }
+        .summary-cards {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 1rem;
+            margin-bottom: 2rem;
+        }
+        .summary-card {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 1rem;
+            border-radius: 8px;
+            text-align: center;
+        }
+        .summary-card .label { font-size: 0.9rem; opacity: 0.9; }
+        .summary-card .value { font-size: 2rem; font-weight: bold; margin-top: 0.25rem; }
+        @media (max-width: 900px) {
+            .main-container { flex-direction: column; }
+            .sidebar { width: 100%; max-height: 300px; }
+            .stats-grid { grid-template-columns: 1fr; }
+            .summary-cards { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+    <div class="top-bar">
+        <h1>{{ title }}</h1>
+        <div class="subtitle">
+            总时长: {{ "%.2f"|format(video.duration) }}秒
+            | 分辨率: {{ video.width }} × {{ video.height }}
+            | 共 {{ stats.total_shots }} 个镜头
+            | 平均镜头时长: {{ "%.2f"|format(stats.avg_shot_duration) }}秒
+        </div>
+    </div>
+    <div class="main-container">
+        <div class="sidebar">
+            {% for shot in shots %}
+            <div class="shot-item" data-shot-id="{{ shot.shot_id }}" onclick="selectShot({{ shot.shot_id }})">
+                {% if shot.frame_path %}
+                <img class="shot-item-thumb" src="{{ shot.frame_path }}" alt="">
+                {% endif %}
+                <div class="shot-item-info">
+                    <div class="shot-item-title">#{{ shot.shot_id }} {% if shot.analysis %}{{ shot.analysis.shot_size }}{% endif %}</div>
+                    <div class="shot-item-meta">{{ "%.1fs"|format(shot.duration) }} {% if shot.analysis %}| {{ shot.analysis.camera_movement }}{% endif %}</div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        <div class="content" id="content">
+            <!-- Filled by JavaScript -->
+        </div>
+    </div>
+    {% if stats %}
+    <div class="content stats-section">
+        <h2>统计分析</h2>
+        <div class="summary-cards">
+            <div class="summary-card">
+                <div class="label">总镜头数</div>
+                <div class="value">{{ stats.total_shots }}</div>
+            </div>
+            <div class="summary-card">
+                <div class="label">总时长</div>
+                <div class="value">{{ "%.1f"|format(stats.total_duration / 60) }} 分</div>
+            </div>
+            <div class="summary-card">
+                <div class="label">平均镜头时长</div>
+                <div class="value">{{ "%.2f"|format(stats.avg_shot_duration) }} 秒</div>
+            </div>
+        </div>
+        <div class="stats-grid">
+            <div class="chart-container">
+                <canvas id="shotSizeChart"></canvas>
+            </div>
+            <div class="chart-container">
+                <canvas id="movementChart"></canvas>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+<script>
+const shots = [
+{% for shot in shots %}
+    {
+        id: {{ shot.shot_id }},
+        start_time: {{ shot.start_time }},
+        end_time: {{ shot.end_time }},
+        duration: {{ shot.duration }},
+        frame_path: {% if shot.frame_path %}"{{ shot.frame_path }}"{% else %}null{% endif %},
+        dialogue: [
+{% for line in shot.dialogue %}
+            {text: "{{ line.text|escapejs }}"},
+{% endfor %}
+        ],
+        analysis: {% if shot.analysis %}
+            {
+                shot_size: "{{ shot.analysis.shot_size|escapejs }}",
+                camera_movement: "{{ shot.analysis.camera_movement|escapejs }}",
+                composition: "{{ shot.analysis.composition|escapejs }}",
+                content: "{{ shot.analysis.content|escapejs }}",
+                lighting: "{{ shot.analysis.lighting|escapejs }}",
+                transition: "{{ shot.analysis.transition|escapejs }}",
+                note: {% if shot.analysis.note %}"{{ shot.analysis.note|escapejs }}"{% else %}null{% endif %}
+            }
+        {% else %}null{% endif %}
+    },
+{% endfor %}
+];
+
+let currentShotId = null;
+
+function escapeHtml(text) {
+    if (!text) return '';
+    return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+function renderContent(shotId) {
+    const shot = shots.find(s => s.id === shotId);
+    if (!shot) return;
+
+    currentShotId = shotId;
+
+    // Highlight active item
+    document.querySelectorAll('.shot-item').forEach(item => {
+        item.classList.toggle('active', parseInt(item.dataset.shotId) === shotId);
+    });
+
+    // Scroll sidebar to keep active item visible
+    const activeItem = document.querySelector(`.shot-item[data-shot-id="${shotId}"]`);
+    if (activeItem) {
+        activeItem.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+
+    let html = '';
+
+    if (shot.frame_path) {
+        html += `<div class="current-shot-image"><img src="${shot.frame_path}" alt="Shot ${shot.id}"></div>`;
+    }
+
+    if (shot.analysis) {
+        html += `
+        <div class="analysis-grid">
+            <div class="analysis-card">
+                <label>景别</label>
+                <div class="value">${escapeHtml(shot.analysis.shot_size)}</div>
+            </div>
+            <div class="analysis-card">
+                <label>运镜</label>
+                <div class="value">${escapeHtml(shot.analysis.camera_movement)}</div>
+            </div>
+            <div class="analysis-card">
+                <label>构图</label>
+                <div class="value">${escapeHtml(shot.analysis.composition)}</div>
+            </div>
+            <div class="analysis-card">
+                <label>光影</label>
+                <div class="value">${escapeHtml(shot.analysis.lighting)}</div>
+            </div>
+            <div class="analysis-card">
+                <label>转场</label>
+                <div class="value">${escapeHtml(shot.analysis.transition)}</div>
+            </div>
+        </div>
+
+        <div class="content-card">
+            <h3>画面内容</h3>
+            <p>${escapeHtml(shot.analysis.content)}</p>
+        </div>
+        `;
+
+        if (shot.analysis.note) {
+            html += `
+            <div class="content-card">
+                <h3>评析</h3>
+                <p>${escapeHtml(shot.analysis.note)}</p>
+            </div>
+            `;
+        }
+    }
+
+    if (shot.dialogue && shot.dialogue.length > 0) {
+        html += `<div class="dialogue"><strong>台词：</strong><br>`;
+        shot.dialogue.forEach(line => {
+            html += escapeHtml(line.text) + '<br>';
+        });
+        html += `</div>`;
+    }
+
+    document.getElementById('content').innerHTML = html;
+}
+
+function selectShot(shotId) {
+    renderContent(shotId);
+}
+
+// Keyboard navigation
+document.addEventListener('keydown', function(e) {
+    if (!currentShotId) return;
+    const index = shots.findIndex(s => s.id === currentShotId);
+    if (e.key === 'ArrowLeft' && index > 0) {
+        renderContent(shots[index - 1].id);
+    } else if (e.key === 'ArrowRight' && index < shots.length - 1) {
+        renderContent(shots[index + 1].id);
+    }
+});
+
+// Initialize: select first shot
+window.addEventListener('load', function() {
+    if (shots.length > 0) {
+        renderContent(shots[0].id);
+    }
+
+    // Initialize charts
+    {% if stats %}
+    // Shot size distribution
+    const shotSizeCtx = document.getElementById('shotSizeChart').getContext('2d');
+    new Chart(shotSizeCtx, {
+        type: 'pie',
+        data: {
+            labels: [{% for label, count in stats.shot_size_distribution.items %} "{{ label }}", {% endfor %}],
+            datasets: [{
+                data: [{% for label, count in stats.shot_size_distribution.items %} {{ count }}, {% endfor %}],
+                backgroundColor: [
+                    '#3498db', '#2ecc71', '#9b59b6', '#e74c3c', '#f39c12', '#1abc9c'
+                ]
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                title: {
+                    display: true,
+                    text: '景别分布'
+                }
+            }
+        }
+    });
+
+    // Camera movement distribution
+    const movementCtx = document.getElementById('movementChart').getContext('2d');
+    new Chart(movementCtx, {
+        type: 'pie',
+        data: {
+            labels: [{% for label, count in stats.camera_movement_distribution.items %} "{{ label }}", {% endfor %}],
+            datasets: [{
+                data: [{% for label, count in stats.camera_movement_distribution.items %} {{ count }}, {% endfor %}],
+                backgroundColor: [
+                    '#3498db', '#2ecc71', '#9b59b6', '#e74c3c', '#f39c12', '#1abc9c', '#34495e', '#95a5a6'
+                ]
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                title: {
+                    display: true,
+                    text: '运镜分布'
+                }
+            }
+        }
+    });
+    {% endif %}
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ title }} - 分镜预览</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+        .header {
+            background: #f0f0f0;
+            padding: 1rem;
+            border-bottom: 1px solid #ccc;
+        }
+        .header h1 { font-size: 1.5rem; margin-bottom: 0.5rem; }
+        .info { color: #666; font-size: 0.9rem; }
+        .container {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+            gap: 1rem;
+            padding: 1rem;
+        }
+        .shot-card {
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            overflow: hidden;
+        }
+        .shot-card img {
+            width: 100%;
+            height: auto;
+            display: block;
+        }
+        .shot-info { padding: 0.5rem; }
+        .shot-id {
+            font-weight: bold;
+            font-size: 1.1rem;
+            margin-bottom: 0.25rem;
+        }
+        .time { color: #666; font-size: 0.8rem; }
+        .dialogue {
+            margin-top: 0.5rem;
+            padding-top: 0.5rem;
+            border-top: 1px solid #eee;
+            font-size: 0.9rem;
+            line-height: 1.4;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>{{ title }}</h1>
+        <div class="info">
+            时长: {{ "%.2f"|format(duration) }} 秒
+            | 分辨率: {{ width }} × {{ height }}
+            | FPS: {{ fps }}
+            | 镜头数: {{ shots|length }}
+        </div>
+    </div>
+    <div class="container">
+        {% for shot in shots %}
+        <div class="shot-card">
+            {% if shot.frame_path %}
+            <img src="{{ shot.frame_path }}" alt="镜头 {{ shot.shot_id }}">
+            {% endif %}
+            <div class="shot-info">
+                <div class="shot-id">#{{ shot.shot_id }}</div>
+                <div class="time">{{ "%.2f"|format(shot.start_time) }} - {{ "%.2f"|format(shot.end_time) }} ({{ "%.2f"|format(shot.duration) }}s)</div>
+                {% if shot.dialogue %}
+                <div class="dialogue">
+                    {% for line in shot.dialogue %}{{ line.text }}<br>{% endfor %}
+                </div>
+                {% endif %}
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+</body>
+</html>
