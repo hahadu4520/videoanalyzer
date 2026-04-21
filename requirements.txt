@@ -1,0 +1,10 @@
+ffmpeg-python
+scenedetect
+openai-whisper
+pydantic
+dataclasses-json
+Pillow
+requests
+tqdm
+pyyaml
+jinja2

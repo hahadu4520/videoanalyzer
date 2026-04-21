@@ -1,0 +1,18 @@
+# ffmpeg path (if not in system PATH)
+ffmpeg_path: "ffmpeg"
+
+# Output root directory
+output_root: "./output"
+
+# Whisper model size: base, small, medium, large-v3
+whisper_model: "base"
+
+# Scene detection threshold (lower = more sensitive)
+scene_detection_threshold: 30.0
+
+# JPEG quality 1-100
+jpeg_quality: 90
+
+# Claude API configuration
+claude_model: "claude-3-5-sonnet-20241022"
+max_tokens_per_shot: 500
