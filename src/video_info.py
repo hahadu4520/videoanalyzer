@@ -37,7 +37,9 @@ def probe_video(video_path: str, config: Config) -> VideoInfo:
     duration = float(data["format"]["duration"])
     width = int(video_stream["width"])
     height = int(video_stream["height"])
-    fps = eval(video_stream["r_frame_rate"])  # "25/1" -> 25
+    # Parse frame rate (format "num/den")
+    num, den = map(int, video_stream["r_frame_rate"].split('/'))
+    fps = num / den
 
     title = os.path.splitext(os.path.basename(video_path))[0]
 
