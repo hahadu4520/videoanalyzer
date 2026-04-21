@@ -95,7 +95,7 @@ def apply_corrections(shots: List[Shot], corrections: List[Correction]) -> List[
     # Work backwards to keep indices correct
     for correction in corrections:
         if isinstance(correction, MergeCorrection):
-            if correction.start_shot_id <= 0 or correction.end_shot_id >= len(new_shots) + 1:
+            if correction.start_shot_id <= 0 or correction.end_shot_id > len(new_shots):
                 continue  # invalid, skip
             # Get start and end time
             start_time = new_shots[correction.start_shot_id - 1].start_time
