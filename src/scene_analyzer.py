@@ -6,6 +6,7 @@ import sys
 
 import requests
 from tqdm import tqdm
+from jinja2 import Template
 
 from .datatypes import Shot, ShotAnalysis
 from .utils import Config
@@ -56,7 +57,6 @@ class ClaudeAnalyzer:
     def analyze_shot(self, shot: Shot, project_dir: str) -> ShotAnalysis:
         """Analyze a single shot."""
         # Build prompt
-        from jinja2 import Template
         template = Template(ANALYSIS_PROMPT)
         dialogue_text = "\n".join(d.text for d in shot.dialogue) if shot.dialogue else ""
         prompt = template.render(dialogue=dialogue_text)
