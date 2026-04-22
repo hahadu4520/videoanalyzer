@@ -1,0 +1,10 @@
+output_root: ./output
+whisper:
+  model_name: base
+  model_dir: ~/.cache/whisper
+frame_extraction:
+  extract_middle_frame: true
+  quality: 95
+slicing:
+  codec: libx264
+  crf: 23

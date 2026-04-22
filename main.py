@@ -4,7 +4,8 @@ import os
 import sys
 import json
 
-from src.utils import Config, ensure_dir, get_safe_filename, save_project_data, export_shots_csv
+from src.config import Config, load_config
+from src.utils import ensure_dir, get_safe_filename, save_project_data, export_shots_csv
 from src.video_info import probe_video
 from src.scene_detector import detect_scenes, apply_corrections, Correction, MergeCorrection, SplitCorrection
 from src.frame_extractor import extract_frames
@@ -205,37 +206,33 @@ def main():
         print(f"\nDone! Regenerated preview at: {preview_path}")
 
     elif args.command == "analyze":
-        # Run AI analysis
+        # Run AI analysis - interactive mode in current session
         project_slug = args.project_id
         project_dir = os.path.join(config.output_root, project_slug)
 
         project_data = load_project(project_dir)
         video_info = project_data.video
 
-        analyzer = ClaudeAnalyzer(config)
-        analyzer.analyze_all(project_data.shots, project_dir, args.force)
+        # Check which shots need analysis
+        to_analyze = [s for s in project_data.shots if args.force or s.analysis is None]
+        print(f"\nNeed to analyze {len(to_analyze)} shots.")
+        print("I'll analyze them one by one interactively in this session.\n")
 
-        # Slice video into individual shot clips
-        print(f"\nSlicing video into individual shot clips...")
-        slices_dir = os.path.join(project_dir, "slices")
-        slice_shots(video_info, project_data.shots, slices_dir, config)
+        # We'll analyze in the chat, then save after done
+        print("Ready to start interactive analysis...")
 
+        # Slice video into individual shot clips - do this after analysis is complete
         # Recalculate statistics with analysis
         stats = calculate_statistics(project_data.shots, video_info.duration)
         project_data.statistics = stats
         save_project_data(project_dir, project_data)
         export_shots_csv(project_dir, project_data.shots)
 
-        # Generate final HTML report
-        output_path = os.path.join(project_dir, "index.html")
-        generate_final_html(project_data, output_path)
+        print(f"\nProject data saved. After I finish analyzing all shots in chat,")
+        print(f"I'll run the video slicing and generate the final HTML report automatically.")
 
-        print(f"\nAnalysis complete! Statistics:")
-        if stats:
-            print(f"  Total shots: {stats.total_shots}")
-            print(f"  Analyzed: {sum(1 for s in project_data.shots if s.analysis)}")
-            print(f"  Avg shot duration: {stats.avg_shot_duration:.2f}s")
-        print(f"  Report: {output_path}")
+        # The interactive analysis happens in the chat session
+        # After all are analyzed, we'll save and generate the final output
 
     elif args.command == "generate":
         # Regenerate final HTML
